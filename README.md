@@ -31,3 +31,9 @@ The dashed line is a scenario, not a forecast of ADA’s market price. The curre
 ## Sources
 
 [Koios](https://api.koios.rest/) · [AdaStat](https://api.adastat.net/) · [Kraken ADA/USD](https://www.kraken.com/prices/cardano) · [US CPI-U via FRED](https://fred.stlouisfed.org/series/CPIAUCNS) · [Cardano Foundation infrastructure survey](https://cardanofoundation.org/blog/infrastructure-survey-2026) · [Cardano brand assets](https://cardano.org/brand-assets/)
+
+## Historical archive
+
+[Browse the data and coverage notes](data/README.md) for epoch totals, monetary parameters, reserves, USD prices, inflation and individual pool histories. The archive covers 469 completed epochs (208–676) and 3,412 producing pools, including retired pools. Payout fields remain incomplete for 671 producing records through epoch 675. Epoch 676 rewards were pending at collection. Use [coverage.csv](data/coverage.csv) to check each epoch before using it in a calculation.
+
+Run `python3 tests/archive.py` to verify the stored archive offline. The collector is separate from the website. No API credentials are required to view the site or read the archive.
