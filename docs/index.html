@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Cardano Economics • SPO break-even price</title>
+  <link href="style.css" rel="stylesheet" />
+  <header>
+    <nav>
+      <div class="brand">
+        <img src="cardano-horizontal-blue.svg" alt="Cardano" /><span
+          >Economics</span
+        >
+      </div>
+    </nav>
+  </header>
+  <main>
+    <div class="row intro">
+      <div>
+        <h1>SPO break-even price</h1>
+        <p>
+          The ADA price a Cardano stake pool operator needs to cover operating
+          costs.
+        </p>
+      </div>
+      <button class="method" onclick="info.showModal()">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21"
+          /></svg
+        >Methodology
+      </button>
+    </div>
+    <div class="notice">
+      <strong>Simulated pool data</strong>Review only. Pool activity and
+      earnings are simulated. ADA market prices, network reward totals and US
+      CPI use saved historical data.
+    </div>
+    <div class="modes">
+      <div id="switcher" role="group" aria-label="Calculation method">
+        <button id="aggregate" onclick="mode('aggregate')">Aggregate</button
+        ><button id="median" onclick="mode('median')">Median</button
+        ><button id="percentile" onclick="mode('percentile')">Percentile</button
+        ><button id="theory" onclick="mode('theory')">Theoretical</button>
+      </div>
+      <small id="modeNote"></small>
+    </div>
+    <div class="grid">
+      <section>
+        <article>
+          <div class="metrics">
+            <div>
+              <small id="metric">Viability threshold</small
+              ><b class="blue" id="start"></b><small id="asof"></small>
+            </div>
+            <div>
+              <small id="endDate"></small><b id="end"></b
+              ><small id="delta"></small>
+            </div>
+            <div>
+              <small>Monthly pool cost</small><b id="cost"></b
+              ><small id="futureCost"></small>
+            </div>
+          </div>
+          <div class="bench" id="comparison"></div>
+          <div class="pad">
+            <div class="row">
+              <h2>ADA price history & outlook</h2>
+              <div class="tabs">
+                <button>5Y</button><button class="active">10Y</button
+                ><button>20Y</button>
+              </div>
+            </div>
+            <div class="legend">
+              <span>Break-even</span><span>Projected</span
+              ><label
+                ><input type="checkbox" checked id="market" />ADA market
+                price</label
+              ><label
+                ><input type="checkbox" checked id="flat" />Flat costs</label
+              >
+            </div>
+            <div id="plot">
+              <canvas
+                tabindex="0"
+                aria-label="Monthly break-even prices in USD. Use arrow keys to inspect values."
+              ></canvas>
+              <div hidden id="tip" role="status"></div>
+            </div>
+            <small class="note" id="coverage"></small>
+          </div>
+        </article>
+        <article class="pad">
+          <h2 id="poolTitle">Pool at the threshold</h2>
+          <small id="tableBasis" style="margin-top: 8px"></small>
+          <table id="results"></table>
+          <small class="note"
+            >Operator income includes the fixed fee and margin only. Returns on
+            pledged ADA are excluded.</small
+          >
+        </article>
+      </section>
+      <aside>
+        <div class="row">
+          <h2>
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6H8M12 6H21M3 17H14M18 17H21" />
+              <circle cx="10" cy="6" r="2.5" />
+              <circle cx="16" cy="17" r="2.5" /></svg
+            >Assumptions
+          </h2>
+          <button class="link" id="reset">↺ Reset</button>
+        </div>
+        <div id="base"></div>
+        <label
+          >Adjust costs for inflation<input
+            type="checkbox"
+            checked
+            id="inflate"
+        /></label>
+        <div id="rates"></div>
+        <details>
+          <summary>Network parameters</summary>
+          <div id="network"></div>
+          <small
+            >Reward decline applies only to the reserve-funded portion. Fee
+            growth compounds annually.</small
+          >
+        </details>
+      </aside>
+    </div>
+    <footer class="row">
+      Cardano Economics · USD<button class="link" onclick="info.showModal()">
+        Data sources &amp; formulas ↗
+      </button>
+    </footer>
+  </main>
+  <dialog id="info">
+    <div class="row">
+      <h2>Methodology</h2>
+      <button onclick="info.close()" aria-label="Close">✕</button>
+    </div>
+    <h3>Simulation for review</h3>
+    <p>
+      All pool activity is synthetic. A fixed random seed creates pools with
+      different delegation weights, start dates and retirement dates. Each
+      simulated five-day epoch distributes a saved monthly network payout in
+      proportion to simulated block counts. This approximation does not
+      reproduce Cardano’s ledger rules. No live requests are made.
+    </p>
+    <h3>Rolling 90 days</h3>
+    <p>
+      Each historical point uses the last 18 epochs completed by that month’s
+      end, through epoch 676. We include every pool producing at least one block
+      in the window. A pool incurs costs for each epoch it operated, even when
+      it earned nothing. New and retired pools are charged only while operating.
+      The first complete window appears in November 2020.
+    </p>
+    <p>
+      In each epoch, the operator takes the fixed fee up to the available
+      reward, then the selected margin on the remainder. Operator income
+      excludes returns on pledged ADA. We divide each pool’s operating costs in
+      USD by its operator income in ADA over the same period.
+    </p>
+    <h3>What each price tells you</h3>
+    <p>
+      <b>Aggregate</b> shows the price at which all producing pools together
+      earn enough to cover their combined costs. Divide total costs by total
+      operator income. Pools earning more ADA have more influence on this price.
+      Some pools can still lose money while others earn a surplus.
+    </p>
+    <p>
+      <b>Median</b> shows the middle break-even price. Each producing pool
+      contributes one price, regardless of its stake or block count. Sort the
+      prices from lowest to highest and take the middle one. For an even number
+      of pools, average the two middle prices. At least half the pools cover
+      their costs at this price.
+    </p>
+    <p>
+      <b>Percentile</b> shows the lowest price at which your chosen percentage
+      of producing pools can cover their own costs. We round the required pool
+      count up. For example, 90% of 101 pools requires 91 pools, so we use the
+      91st lowest price.
+    </p>
+    <p>
+      <b>Theoretical</b> asks what price each pool would need if the selected
+      number of pools shared average network rewards equally every epoch. We
+      apply the same fixed fee, margin and operating cost to each pool.
+    </p>
+    <h3>Worked example with three pools</h3>
+    <p>
+      Suppose each pool costs US$220 per month to operate. Their monthly
+      operator incomes differ.
+    </p>
+    <table aria-label="Monthly costs, operator income and break-even prices">
+      <thead>
+        <tr>
+          <th>Pool</th>
+          <th>Cost</th>
+          <th>Income<br />(ADA)</th>
+          <th>USD per<br />ADA</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>A</td>
+          <td>$220</td>
+          <td>4,000</td>
+          <td>$0.055</td>
+        </tr>
+        <tr>
+          <td>B</td>
+          <td>$220</td>
+          <td>2,000</td>
+          <td>$0.110</td>
+        </tr>
+        <tr>
+          <td>C</td>
+          <td>$220</td>
+          <td>500</td>
+          <td>$0.440</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td><b>Total</b></td>
+          <td>$660</td>
+          <td>6,500</td>
+          <td><b>$0.102</b></td>
+        </tr>
+      </tfoot>
+    </table>
+    <p>
+      <b>Aggregate ≈ $0.102.</b> Divide $660 by 6,500 ADA. At this price only
+      Pool A covers its own costs. Its surplus offsets the other pools’ losses
+      in the combined calculation.
+    </p>
+    <p>
+      <b>Mean ≈ $0.202.</b> Add the three individual prices and divide by three.
+      This simple average is included for comparison only.
+    </p>
+    <p>
+      <b>Median = $0.110.</b> Pool B has the middle price. At that price, Pools
+      A and B cover their costs. A 90% target requires all three pools, so the
+      90th percentile is $0.440.
+    </p>
+    <h3>Reading the table</h3>
+    <p>
+      Aggregate shows a mean weighted by time in operation. A pool operating for
+      18 epochs counts twice as much as one operating for nine. Theoretical
+      shows one equal share. Median and Percentile show the pool at the selected
+      position when sorted by break-even price. Each date is ranked separately,
+      so the pool can change.
+    </p>
+    <p>
+      When the pool count is even, we rank pools by break-even price and average
+      each metric across the two middle pools. The chart and table use the mean
+      of their individual break-even prices. This can differ from dividing costs
+      by their average income. To annualise income, we add the average fixed fee
+      and margin per operating epoch, then multiply the sum by 73. Zero-reward
+      epochs count while a pool is operating.
+    </p>
+    <h3>Historical reference data</h3>
+    <p>
+      Saved <a target="_blank" href="https://api.koios.rest/">Koios</a> network
+      rewards include distributed transaction fees. Market prices average
+      completed weekly Kraken ADA/USD closes by UTC closing month. The log scale
+      gives equal space to equal percentage moves.
+    </p>
+    <h3>Operating costs</h3>
+    <p>
+      Monthly cost is in current USD. The default uses the
+      <a
+        href="https://cardanofoundation.org/blog/infrastructure-survey-2026"
+        target="_blank"
+        >2026 survey</a
+      >
+      median for one operator per pool. With inflation enabled, earlier costs
+      scale by each month’s
+      <a href="https://fred.stlouisfed.org/series/CPIAUCNS" target="_blank"
+        >US CPI-U</a
+      >
+      divided by the latest available index. Missing CPI uses the last published
+      value, including October 2025. Future costs compound monthly at your
+      annual rate. Flat costs hold today’s spending constant.
+    </p>
+    <h3>Projection</h3>
+    <p>
+      Today’s estimate starts with the latest available monthly average payout
+      and fees. If data lags, the model advances from the next month to today
+      using the selected rates. The network settings affect estimates from today
+      onward. The dashed blue line is a cost threshold, not a market forecast.
+    </p>
+    <p>
+      We estimate the share funded by fees using average gross fees divided by
+      gross fees plus 0.3% of remaining reserves. Both sources share an implied
+      payout ratio after treasury and undistributed rewards. The reserve-funded
+      component falls by an assumed 11% per year, while fees grow separately.
+      This approximates declining monetary expansion. It does not simulate the
+      full ledger.
+    </p>
+    <p>
+      The projection holds simulated block shares and operating periods from
+      epochs 659–676 constant and scales payouts with the projected reward
+      budget. Historical network data ends in December 2026.
+    </p>
+  </dialog>
+  <script src="simulation.js"></script>
+  <script src="history.js"></script>
+  <script src="app.js"></script>
+</html>
