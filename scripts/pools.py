@@ -35,7 +35,7 @@ def api(endpoint, params, payload=None):
             if calls >= 4800:
                 raise RuntimeError('Public request budget reached. Resume after reset.')
             time.sleep(max(0, next_request - time.monotonic()))
-            next_request = time.monotonic() + 0.20
+            next_request = time.monotonic() + 0.38
             calls += 1
         try:
             req = Request(url, body, headers={'Content-Type': 'application/json',
@@ -179,7 +179,7 @@ def safe_history(k):
     try:
         return history(k)
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
-        print('Incomplete history:',k,type(exc).__name__,flush=True)
+        print('Incomplete history:',k,type(exc).__name__,str(exc)[:120],flush=True)
         return []
 
 
@@ -208,7 +208,7 @@ def partition(executor, producers, prefix):
 def main():
     OUT.mkdir(exist_ok=True)
     CACHE.mkdir(parents=True,exist_ok=True)
-    with ThreadPoolExecutor(max_workers=12) as executor:
+    with ThreadPoolExecutor(max_workers=8) as executor:
         producers=inventory(executor)
         print('Pool IDs with recorded blocks:',len(producers),flush=True)
         for attempt in range(2):
