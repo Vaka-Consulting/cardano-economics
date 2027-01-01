@@ -3,7 +3,6 @@ import csv
 import gzip
 import io
 import json
-import os
 import re
 import threading
 import time
@@ -31,7 +30,7 @@ def api(endpoint, params, payload=None):
     global calls, next_request
     url = 'https://api.koios.rest/api/v1/' + endpoint + '?' + urlencode(params)
     body = json.dumps(payload, separators=(',', ':')).encode() if payload else None
-    for attempt in range(4):
+    for attempt in range(3):
         with lock:
             if calls >= 4800:
                 raise RuntimeError('Public request budget reached. Resume after reset.')
@@ -41,7 +40,7 @@ def api(endpoint, params, payload=None):
         try:
             req = Request(url, body, headers={'Content-Type': 'application/json',
                                               'User-Agent': 'CardanoEconomics/1.0'})
-            with urlopen(req, timeout=55) as response:
+            with urlopen(req, timeout=40) as response:
                 rows = json.load(response)
             if not isinstance(rows, list):
                 raise ValueError('Unexpected response')
@@ -51,10 +50,10 @@ def api(endpoint, params, payload=None):
                 with lock:
                     calls = 4800
                 raise
-            if err.code < 500 or attempt == 3:
+            if err.code < 500 or attempt == 2:
                 raise
         except (ValueError, OSError):
-            if attempt == 3:
+            if attempt == 2:
                 raise
         time.sleep(3 * 2**attempt)
 
@@ -112,7 +111,8 @@ def history(k):
     path = CACHE / k
     if path.exists():
         return json.loads(path.read_text())
-    raw = api('pool_history', {'_pool_bech32':k})
+    raw = api('pool_history', {'_pool_bech32':k,
+        'select':'epoch_no,block_cnt,active_stake,fixed_cost,margin,pool_fees,deleg_rewards'})
     if not raw or len(raw) >= 1000:
         raise ValueError('Empty or truncated history: ' + k)
     records = {}
@@ -175,20 +175,47 @@ def check(producers, complete=True):
         raise ValueError('Review missing pools: '+str(missing[:5]))
 
 
+def safe_history(k):
+    try:
+        return history(k)
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        print('Incomplete history:',k,type(exc).__name__,flush=True)
+        return []
+
+
+def partition(executor, producers, prefix):
+    dest=OUT/(prefix+'.csv.gz')
+    rows=[]
+    present=set()
+    if dest.exists():
+        with gzip.open(dest,'rt') as stream:
+            reader=csv.reader(stream)
+            assert next(reader)==FIELDS
+            for row in reader:
+                rows.append(row)
+                present.add(row[0])
+    ids=sorted(k for k in producers if k[5]==prefix and k not in present)
+    if not ids:
+        return
+    for group in executor.map(safe_history,ids):
+        rows.extend(group)
+    if rows:
+        rows.sort(key=lambda x:(x[0],int(x[1])))
+        write_csv(dest,FIELDS,rows)
+        print(prefix,len({r[0] for r in rows}),len(rows),flush=True)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     CACHE.mkdir(parents=True,exist_ok=True)
     with ThreadPoolExecutor(max_workers=12) as executor:
         producers=inventory(executor)
         print('Pool IDs with recorded blocks:',len(producers),flush=True)
-        for prefix in sorted({k[5] for k in producers}):
-            dest=OUT/(prefix+'.csv.gz')
-            if dest.exists():
-                continue
-            ids=sorted(k for k in producers if k[5]==prefix)
-            rows=[row for group in executor.map(history,ids) for row in group]
-            write_csv(dest,FIELDS,rows)
-            print(prefix,len(ids),len(rows),flush=True)
+        for attempt in range(2):
+            for prefix in sorted({k[5] for k in producers}):
+                if calls>=4800:
+                    break
+                partition(executor,producers,prefix)
     check(producers)
 
 
