@@ -9,13 +9,15 @@ permissions:
 concurrency: cardano-pool-snapshot
 jobs:
   archive:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Complete remaining pool histories and verify archive')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Verify missing payouts by individual pool and epoch')
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Retrieve public pool histories and compare epoch totals
         run: python3 scripts/pools.py
+      - name: Recheck missing payouts from individual pool epochs
+        run: python3 scripts/recheck.py
       - name: Verify network and pool archives
         run: python3 tests/archive.py
       - name: Save completed pool partitions
