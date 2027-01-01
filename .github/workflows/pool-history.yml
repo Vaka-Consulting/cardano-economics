@@ -1,0 +1,30 @@
+name: Archive Shelley pool history
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pool-history.yml']
+permissions:
+  contents: write
+concurrency: cardano-pool-snapshot
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Collect historical Cardano pool records')
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Retrieve public pool histories and compare epoch totals
+        run: python3 scripts/pools.py
+      - name: Save completed pool partitions
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for file in data/pool_index.csv data/pools/*.csv.gz data/coverage.csv; do
+            if [ -f "$file" ]; then git add -- "$file"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m "Store completed pool history partitions"
+            git push origin HEAD:main
+          fi
